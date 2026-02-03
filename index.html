@@ -1,0 +1,983 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Teamvisualisering - Pro (Custom Input)</title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --primary-hover: #1d4ed8;
+            --bg-body: #f8fafc;
+            --bg-card: #ffffff;
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+            --border: #e2e8f0;
+            --radius: 12px;
+            --gap: 24px;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            margin: 0;
+            padding: 24px;
+            background: var(--bg-body);
+            color: var(--text-main);
+            display: flex;
+            flex-direction: column;
+            gap: var(--gap);
+            min-height: 100vh;
+        }
+
+        .app-layout {
+            display: flex;
+            gap: var(--gap);
+            align-items: flex-start;
+        }
+
+        main { flex: 1; min-width: 0; }
+
+        aside#legend {
+            width: 280px;
+            padding: 24px;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+            position: sticky;
+            top: 24px;
+        }
+
+        header {
+            background: var(--bg-card);
+            padding: 20px;
+            border-radius: var(--radius);
+            border: 1px solid var(--border);
+            display: flex;
+            flex-wrap: wrap;
+            gap: 16px;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .control-group { display: flex; gap: 8px; align-items: center; }
+
+        input, select, button {
+            padding: 10px 14px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-size: 14px;
+            outline: none;
+            transition: all 0.2s;
+        }
+
+        input:focus, select:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+        }
+
+        button {
+            cursor: pointer;
+            background: var(--primary);
+            color: white;
+            border: none;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        button:hover { background: var(--primary-hover); }
+        button.secondary { background: #f1f5f9; color: #475569; border: 1px solid var(--border); }
+        button.secondary:hover { background: #e2e8f0; }
+        button.danger { background: #ef4444; color: white; }
+        button.danger:hover { background: #dc2626; }
+
+        #manualInput {
+            margin-bottom: 24px;
+            background: var(--bg-card);
+            padding: 20px;
+            border-radius: var(--radius);
+            border: 1px solid var(--border);
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 12px;
+            align-items: end;
+        }
+
+        .team-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: var(--gap);
+        }
+
+        .team {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 16px;
+            min-height: 200px;
+            transition: transform 0.2s, box-shadow 0.2s;
+            position: relative;
+        }
+
+        .team.dragging { opacity: 0.5; transform: scale(0.98); }
+        .team.drop-target { 
+            border: 2px dashed var(--primary); 
+            background: rgba(37, 99, 235, 0.02); 
+        }
+
+        .team-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 8px;
+        }
+
+        .team h3 {
+            margin: 0;
+            font-size: 16px;
+            font-weight: 700;
+            padding: 4px 8px;
+            border-radius: 4px;
+            flex-grow: 1;
+        }
+
+        .team h3[contenteditable]:focus {
+            background: #f1f5f9;
+            outline: none;
+        }
+
+        .member-list {
+            min-height: 100px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .member {
+            padding: 12px;
+            border-radius: 10px;
+            cursor: grab;
+            color: white;
+            font-weight: 700;
+            font-size: 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+            border: 1px solid rgba(0,0,0,0.1);
+            position: relative;
+            transition: background 0.3s, border 0.3s;
+        }
+
+        .member:active { cursor: grabbing; }
+        .member.light-text { color: #1e293b; }
+        .member.konsult { border: 3px solid #0f172a; }
+
+        .member-actions { display: flex; gap: 4px; opacity: 0; transition: opacity 0.2s; }
+        .member:hover .member-actions { opacity: 1; }
+
+        .icon-btn {
+            background: rgba(0,0,0,0.15);
+            border: none;
+            width: 24px;
+            height: 24px;
+            border-radius: 6px;
+            padding: 4px;
+            color: inherit;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+        }
+        .icon-btn:hover { background: rgba(0,0,0,0.3); }
+        .icon-btn.danger-text:hover { background: #fee2e2; color: #dc2626; }
+
+        /* Edit Mode Styles - Delad klass för både select och input */
+        .member .role-edit-control {
+            width: 100%;
+            padding: 4px;
+            border-radius: 4px;
+            border: none;
+            font-size: 14px;
+            color: #1e293b;
+            background: rgba(255,255,255,0.95);
+            font-family: inherit;
+        }
+
+        /* Tooltip Styles */
+        .info-icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #cbd5e1;
+            color: #1e293b;
+            font-family: serif;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: help;
+            position: relative;
+            flex-shrink: 0;
+            transition: background 0.2s;
+        }
+        
+        .info-icon:hover { background: #94a3b8; color: white; }
+
+        .info-icon:hover::after {
+            content: attr(data-tooltip);
+            position: absolute;
+            bottom: 130%;
+            left: 50%;
+            transform: translateX(-50%);
+            width: max-content;
+            max-width: 280px;
+            padding: 10px 14px;
+            background: #1e293b;
+            color: white;
+            text-align: center;
+            border-radius: 8px;
+            font-size: 13px;
+            font-family: 'Inter', sans-serif;
+            font-weight: 400;
+            z-index: 2000;
+            white-space: normal;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+            pointer-events: none;
+            line-height: 1.5;
+        }
+        
+        .info-icon:hover::before {
+            content: '';
+            position: absolute;
+            bottom: 100%;
+            left: 50%;
+            margin-left: -6px;
+            border-width: 6px;
+            border-style: solid;
+            border-color: #1e293b transparent transparent transparent;
+            z-index: 2000;
+        }
+
+        .info-icon.tooltip-left:hover::after {
+            bottom: auto;
+            right: 120%;
+            left: auto;
+            top: 50%;
+            transform: translateY(-50%);
+        }
+        .info-icon.tooltip-left:hover::before {
+            bottom: auto;
+            right: 100%;
+            left: auto;
+            top: 50%;
+            margin-top: -6px;
+            border-color: transparent #1e293b transparent transparent;
+        }
+
+        /* Custom Modal */
+        #customModalOverlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(15, 23, 42, 0.5);
+            backdrop-filter: blur(2px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+        #customModal {
+            background: white;
+            padding: 24px;
+            border-radius: 16px;
+            width: 90%;
+            max-width: 400px;
+            box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1);
+            text-align: center;
+        }
+        .modal-buttons {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            margin-top: 20px;
+        }
+
+        .legend-section { margin-top: 20px; }
+        .legend-section h4 { 
+            margin: 0 0 12px; 
+            font-size: 12px; 
+            text-transform: uppercase; 
+            letter-spacing: 0.05em;
+            color: var(--text-muted); 
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 8px;
+            font-size: 14px;
+            cursor: pointer;
+        }
+
+        .swatch { width: 16px; height: 16px; border-radius: 4px; flex-shrink: 0; }
+        
+        .hidden-by-filter { display: none !important; }
+        .hidden-team { display: none !important; }
+
+        @media (max-width: 1024px) {
+            .app-layout { flex-direction: column; }
+            aside#legend { width: 100%; position: static; }
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="control-group">
+        <input type="file" id="csvInput" accept=".csv" style="display:none;"/>
+        <button onclick="document.getElementById('csvInput').click()" title="Öppna och läs in en sparad teamfil (.csv)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+            Ladda teamfil
+        </button>
+        <button class="secondary" id="exportBtn" title="Spara ner nuvarande uppställning till en fil">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
+            Spara teamfil
+        </button>
+        <div class="info-icon" data-tooltip="Ladda upp en CSV-fil (semikolonseparerad) för att fylla på listan, eller spara din nuvarande vy till en ny fil.">?</div>
+    </div>
+    <div class="control-group">
+        <input id="filename" type="text" value="team-export" placeholder="Filnamn"/>
+        <button class="secondary" id="sortTeamsBtn" title="Sortera teamen i bokstavsordning">Sortera Team</button>
+    </div>
+</header>
+
+<div id="manualInput">
+    <div style="grid-column: 1 / -1; display:flex; align-items:center; gap:8px; margin-bottom:8px;">
+        <h3 style="margin:0; font-size:16px;">Lägg till person</h3>
+        <div class="info-icon" data-tooltip="Fyll i namn och roll här. Välj 'Nytt team...' i listan för att skapa en helt ny grupp. Klicka 'Lägg till' för att skapa kortet.">?</div>
+    </div>
+
+    <div>
+        <label style="display:block; font-size:12px; margin-bottom:4px; color:var(--text-muted)">Namn</label>
+        <input id="manualName" placeholder="T.ex. Anna Andersson" type="text" style="width:100%"/>
+    </div>
+    <div>
+        <label style="display:block; font-size:12px; margin-bottom:4px; color:var(--text-muted)">Roll</label>
+        <select id="manualRole" style="width:100%">
+            <option value="ScrumMaster">ScrumMaster</option>
+            <option value="PO">PO</option>
+            <option value="Frontendutvecklare">Frontendutvecklare</option>
+            <option value="Backendutvecklare">Backendutvecklare</option>
+            <option value="Apputvecklare">Apputvecklare</option>
+            <option value="Krav">Krav</option>
+            <option value="Test">Test</option>
+            <option value="UX">UX</option>
+            <option value="__custom__">Annan...</option>
+        </select>
+        <input id="manualRoleCustom" placeholder="Ange roll" style="display:none; margin-top:8px; width:100%" type="text"/>
+    </div>
+    <div>
+        <label style="display:block; font-size:12px; margin-bottom:4px; color:var(--text-muted)">Typ</label>
+        <select id="manualType" style="width:100%">
+            <option value="anställd">Anställd</option>
+            <option value="konsult">Konsult</option>
+        </select>
+    </div>
+    <div>
+        <label style="display:block; font-size:12px; margin-bottom:4px; color:var(--text-muted)">Placering</label>
+        <select id="manualTeam" style="width:100%"></select>
+    </div>
+    <button id="addBtn" style="height:42px;" title="Skapa personkortet och placera i valt team">Lägg till</button>
+</div>
+
+<div class="app-layout">
+    <main>
+        <div class="team-container" id="teams"></div>
+    </main>
+
+    <aside id="legend">
+        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom: 4px;">
+            <div style="font-weight: 700; font-size: 18px;">Översikt</div>
+            <div class="info-icon tooltip-left" data-tooltip="Klicka på en roll eller ett team nedan för att filtrera vyn.">?</div>
+        </div>
+        <div id="legendTotal" style="color: var(--text-muted); font-size: 14px; margin-bottom: 16px;">Totalt: 0 personer</div>
+        
+        <div class="legend-section">
+            <h4>Filter: Roller</h4>
+            <div id="roleFilters"></div>
+            <button class="secondary" style="width:100%; margin-top:8px; padding:6px;" onclick="clearFilters('role')" title="Rensa filtret och visa alla roller">Nollställ Roller</button>
+        </div>
+
+        <div class="legend-section">
+            <h4>Filter: Team</h4>
+            <div id="teamFilters"></div>
+            <button class="secondary" style="width:100%; margin-top:8px; padding:6px;" onclick="clearFilters('team')" title="Rensa filtret och visa alla team">Nollställ Team</button>
+        </div>
+    </aside>
+</div>
+
+<!-- Custom Confirmation Modal -->
+<div id="customModalOverlay">
+    <div id="customModal">
+        <h3 id="modalTitle" style="margin-top:0">Är du säker?</h3>
+        <p id="modalMessage" style="color:var(--text-muted)"></p>
+        <div class="modal-buttons">
+            <button class="secondary" id="modalCancelBtn" title="Stäng fönstret utan att radera">Avbryt</button>
+            <button class="danger" id="modalConfirmBtn" title="Bekräfta borttagning permanent">Radera</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ======= Konfiguration & State =======
+    const roleColors = {
+        'ScrumMaster': '#8a0303',
+        'PO': '#701a75',
+        'Frontendutvecklare': '#1e3a8a',
+        'Backendutvecklare': '#3b82f6',
+        'Apputvecklare': '#bfdbfe',
+        'Krav': '#b8860b',
+        'Test': '#3cb44b',
+        'UX': '#ff69b4'
+    };
+
+    const palette = ["#9467bd", "#8c564b", "#e377c2", "#7f7f7f", "#bcbd22", "#17becf"];
+    let paletteIndex = 0;
+    const usedTeams = new Set();
+    const activeRoleFilters = new Set();
+    const activeTeamFilters = new Set();
+
+    // ======= Custom Confirm Logic =======
+    let currentConfirmAction = null;
+    function showConfirm(message, onConfirm) {
+        document.getElementById('modalMessage').textContent = message;
+        document.getElementById('customModalOverlay').style.display = 'flex';
+        currentConfirmAction = onConfirm;
+    }
+
+    document.getElementById('modalCancelBtn').onclick = () => {
+        document.getElementById('customModalOverlay').style.display = 'none';
+        currentConfirmAction = null;
+    };
+
+    document.getElementById('modalConfirmBtn').onclick = () => {
+        if (currentConfirmAction) currentConfirmAction();
+        document.getElementById('customModalOverlay').style.display = 'none';
+        currentConfirmAction = null;
+    };
+
+    // ======= Hjälpfunktioner =======
+    function canonicalRoleName(role) {
+        const r = String(role || '').trim();
+        const low = r.toLowerCase();
+        if (low === 'scrummaster' || low === 'scm') return 'ScrumMaster';
+        if (low === 'po' || low === 'product owner') return 'PO';
+        if (low === 'backendutvecklare') return 'Backendutvecklare';
+        if (low === 'frontendutvecklare') return 'Frontendutvecklare';
+        if (low === 'apputvecklare') return 'Apputvecklare';
+        if (low === 'kravare' || low === 'krav') return 'Krav';
+        if (low === 'ux') return 'UX';
+        if (low === 'test' || low === 'testare') return 'Test';
+        return r;
+    }
+
+    function getRolePriority(role) {
+        const r = canonicalRoleName(role);
+        const order = ['ScrumMaster', 'PO', 'Frontendutvecklare', 'Backendutvecklare', 'Apputvecklare', 'Krav', 'Test', 'UX'];
+        const idx = order.indexOf(r);
+        return idx === -1 ? 99 : idx;
+    }
+
+    function getColor(role) {
+        const name = canonicalRoleName(role);
+        if (roleColors[name]) return roleColors[name];
+        roleColors[name] = palette[paletteIndex++ % palette.length];
+        return roleColors[name];
+    }
+
+    // ======= UI Logik =======
+    function updateLegend() {
+        const roleCounts = {};
+        const teamCounts = {};
+        const allMembers = Array.from(document.querySelectorAll('.member'));
+        
+        allMembers.forEach(m => {
+            const r = canonicalRoleName(m.dataset.role);
+            roleCounts[r] = (roleCounts[r] || 0) + 1;
+            const t = m.closest('.team').dataset.name;
+            teamCounts[t] = (teamCounts[t] || 0) + 1;
+        });
+
+        document.getElementById('legendTotal').textContent = `Totalt: ${allMembers.length} personer`;
+
+        const roleContainer = document.getElementById('roleFilters');
+        const sortedRoles = Object.keys(roleColors).sort((a,b) => getRolePriority(a) - getRolePriority(b));
+        
+        roleContainer.innerHTML = sortedRoles.filter(r => roleCounts[r] > 0 || getRolePriority(r) < 10).map(role => `
+            <div class="legend-item" data-filter-role="${role}">
+                <input type="checkbox" ${activeRoleFilters.has(role) ? 'checked' : ''} style="pointer-events:none">
+                <div class="swatch" style="background:${roleColors[role]}"></div>
+                <span style="flex:1">${role}</span>
+                <span style="color:var(--text-muted); font-size:12px;">${roleCounts[role] || 0}</span>
+            </div>
+        `).join('');
+
+        roleContainer.querySelectorAll('.legend-item').forEach(item => {
+            item.onclick = () => toggleFilter('role', item.dataset.filterRole);
+        });
+
+        const teamContainer = document.getElementById('teamFilters');
+        teamContainer.innerHTML = Array.from(usedTeams).sort((a,b) => a.localeCompare(b, 'sv', {numeric:true})).map(team => `
+            <div class="legend-item" data-filter-team="${team}">
+                <input type="checkbox" ${activeTeamFilters.has(team) ? 'checked' : ''} style="pointer-events:none">
+                <span style="flex:1">${team}</span>
+                <span style="color:var(--text-muted); font-size:12px;">${teamCounts[team] || 0}</span>
+            </div>
+        `).join('');
+
+        teamContainer.querySelectorAll('.legend-item').forEach(item => {
+            item.onclick = () => toggleFilter('team', item.dataset.filterTeam);
+        });
+    }
+
+    function toggleFilter(type, value) {
+        const set = type === 'role' ? activeRoleFilters : activeTeamFilters;
+        if (set.has(value)) set.delete(value);
+        else set.add(value);
+        applyFilters();
+        updateLegend();
+    }
+
+    function clearFilters(type) {
+        if (type === 'role') activeRoleFilters.clear();
+        else activeTeamFilters.clear();
+        applyFilters();
+        updateLegend();
+    }
+
+    function applyFilters() {
+        const roleActive = activeRoleFilters.size > 0;
+        const teamActive = activeTeamFilters.size > 0;
+
+        document.querySelectorAll('.team').forEach(team => {
+            const teamName = team.dataset.name;
+            const teamMatch = !teamActive || activeTeamFilters.has(teamName);
+            
+            let visibleInTeam = 0;
+            team.querySelectorAll('.member').forEach(m => {
+                const role = canonicalRoleName(m.dataset.role);
+                const roleMatch = !roleActive || activeRoleFilters.has(role);
+                const isVisible = teamMatch && roleMatch;
+                
+                m.classList.toggle('hidden-by-filter', !isVisible);
+                if (isVisible) visibleInTeam++;
+            });
+
+            const hideTeam = (!teamMatch) || (roleActive && visibleInTeam === 0);
+            team.classList.toggle('hidden-team', hideTeam);
+        });
+    }
+
+    function createTeam(name) {
+        if (!name || usedTeams.has(name)) return;
+        usedTeams.add(name);
+
+        const teamEl = document.createElement('div');
+        teamEl.className = 'team';
+        teamEl.dataset.name = name;
+        teamEl.id = 'team-' + Math.random().toString(36).substr(2, 9);
+        teamEl.draggable = true;
+
+        teamEl.innerHTML = `
+            <div class="team-header">
+                <h3 contenteditable="true">${name}</h3>
+                <div style="display:flex; gap:6px; align-items:center;">
+                    <div class="info-icon team-info" style="width:18px; height:18px; font-size:12px;" 
+                         data-tooltip="Dra i teamet för att flytta det. Dra personer för att byta team. Dubbelklicka på en person för att ändra roll eller konsultstatus.">?</div>
+                    <button class="icon-btn danger-text delete-team-btn" title="Ta bort hela teamet">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 6L6 18M6 6l12 12"/></svg>
+                    </button>
+                </div>
+            </div>
+            <div class="member-list"></div>
+        `;
+
+        // Radera Team
+        const deleteBtn = teamEl.querySelector('.delete-team-btn');
+        deleteBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            showConfirm(`Vill du ta bort "${teamEl.dataset.name}" och alla dess medlemmar?`, () => {
+                usedTeams.delete(teamEl.dataset.name);
+                teamEl.remove();
+                updateTeamSelect();
+                updateLegend();
+            });
+        });
+
+        // Drag & Drop
+        teamEl.addEventListener('dragstart', e => {
+            if (e.target.classList.contains('member') || e.target.closest('.icon-btn') || e.target.closest('.info-icon')) return;
+            e.dataTransfer.setData('text/team-id', teamEl.id);
+            teamEl.classList.add('dragging');
+        });
+        teamEl.addEventListener('dragend', () => teamEl.classList.remove('dragging'));
+
+        teamEl.addEventListener('dragover', e => {
+            e.preventDefault();
+            teamEl.classList.add('drop-target');
+        });
+        teamEl.addEventListener('dragleave', () => teamEl.classList.remove('drop-target'));
+        teamEl.addEventListener('drop', e => {
+            e.preventDefault();
+            teamEl.classList.remove('drop-target');
+            
+            const memberId = e.dataTransfer.getData('text/member-id');
+            if (memberId) {
+                const member = document.getElementById(memberId);
+                if (member) {
+                    teamEl.querySelector('.member-list').appendChild(member);
+                    sortMembersInTeam(teamEl);
+                    updateLegend();
+                }
+                return;
+            }
+
+            const sourceTeamId = e.dataTransfer.getData('text/team-id');
+            if (sourceTeamId && sourceTeamId !== teamEl.id) {
+                const source = document.getElementById(sourceTeamId);
+                if (source) {
+                    const container = document.getElementById('teams');
+                    container.insertBefore(source, teamEl);
+                }
+            }
+        });
+
+        teamEl.querySelector('h3').onblur = (e) => {
+            const newName = e.target.textContent.trim();
+            if (newName && newName !== teamEl.dataset.name) {
+                usedTeams.delete(teamEl.dataset.name);
+                teamEl.dataset.name = newName;
+                usedTeams.add(newName);
+                updateTeamSelect();
+                updateLegend();
+            }
+        };
+
+        document.getElementById('teams').appendChild(teamEl);
+        updateTeamSelect();
+        updateLegend();
+    }
+
+    function addMember(name, role, type, teamName) {
+        if (!usedTeams.has(teamName)) createTeam(teamName || 'Oplacerade');
+        
+        const member = document.createElement('div');
+        member.className = 'member';
+        
+        // Sätt initial typ
+        member.dataset.type = (type || 'anställd').toLowerCase();
+        if (member.dataset.type === 'konsult') member.classList.add('konsult');
+        
+        const displayRole = canonicalRoleName(role);
+        if (displayRole === 'Apputvecklare') member.classList.add('light-text');
+        
+        member.id = 'mem-' + Math.random().toString(36).substr(2, 9);
+        member.draggable = true;
+        member.dataset.name = name;
+        member.dataset.role = role;
+        member.style.background = getColor(displayRole);
+
+        // Skapa innehåll
+        member.innerHTML = `
+            <span contenteditable="true" class="member-name-text">${name}</span>
+            <div class="member-actions">
+                <button class="icon-btn delete-member-btn" title="Ta bort personen">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M18 6L6 18M6 6l12 12"/></svg>
+                </button>
+            </div>
+        `;
+
+        // Radera Medlem
+        const deleteBtn = member.querySelector('.delete-member-btn');
+        deleteBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            showConfirm(`Vill du ta bort ${member.dataset.name}?`, () => {
+                member.remove();
+                updateLegend();
+            });
+        });
+
+        // Dubbelklick för att byta roll eller konsultstatus
+        member.addEventListener('dblclick', (e) => {
+            if (e.target.closest('.icon-btn') || e.target.closest('.member-name-text')) return;
+            e.stopPropagation();
+            editMemberRole(member);
+        });
+
+        member.addEventListener('dragstart', e => {
+            if(e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') { 
+                e.preventDefault();
+                return;
+            }
+            e.dataTransfer.setData('text/member-id', member.id);
+            e.stopPropagation();
+        });
+
+        member.querySelector('.member-name-text').onblur = (e) => {
+            member.dataset.name = e.target.textContent.trim();
+            sortMembersInTeam(member.closest('.team'));
+        };
+
+        const targetTeam = document.querySelector(`.team[data-name="${teamName}"]`);
+        if (targetTeam) {
+            const targetList = targetTeam.querySelector('.member-list');
+            targetList.appendChild(member);
+            sortMembersInTeam(targetTeam);
+            updateLegend();
+        }
+    }
+
+    // Funktion för att byta roll eller status via dropdown (Uppdaterad med Input-switch)
+    function editMemberRole(member) {
+        if (member.querySelector('.role-edit-control')) return; // Prevent multiple
+
+        const currentRole = member.dataset.role;
+        const currentType = member.dataset.type || 'anställd';
+        const nameSpan = member.querySelector('.member-name-text');
+        const actionsDiv = member.querySelector('.member-actions');
+        
+        // Göm nuvarande innehåll
+        nameSpan.style.display = 'none';
+        actionsDiv.style.display = 'none';
+
+        // Hjälpfunktion för att stänga redigering
+        const closeEdit = () => {
+            const el = member.querySelector('.role-edit-control');
+            if (el) el.remove();
+            nameSpan.style.display = '';
+            actionsDiv.style.display = '';
+        };
+
+        // Hjälpfunktion för att spara
+        const commitChange = (newRole, newType) => {
+            if (newType) {
+                 member.dataset.type = newType;
+                 if (newType === 'konsult') member.classList.add('konsult');
+                 else member.classList.remove('konsult');
+            }
+            if (newRole && newRole !== currentRole) {
+                member.dataset.role = newRole;
+                const displayRole = canonicalRoleName(newRole);
+                member.style.background = getColor(displayRole);
+                if (displayRole === 'Apputvecklare') member.classList.add('light-text');
+                else member.classList.remove('light-text');
+                
+                sortMembersInTeam(member.closest('.team'));
+                updateLegend();
+            }
+            closeEdit();
+        };
+
+        // Skapa dropdown
+        const select = document.createElement('select');
+        select.className = 'role-edit-control';
+        
+        const stdRoles = ['ScrumMaster', 'PO', 'Frontendutvecklare', 'Backendutvecklare', 'Apputvecklare', 'Krav', 'Test', 'UX'];
+        
+        if (!stdRoles.map(r => canonicalRoleName(r)).includes(canonicalRoleName(currentRole))) {
+            stdRoles.push(currentRole);
+        }
+
+        stdRoles.forEach(r => {
+            const opt = document.createElement('option');
+            opt.value = r;
+            opt.textContent = r;
+            if (canonicalRoleName(r) === canonicalRoleName(currentRole)) opt.selected = true;
+            select.appendChild(opt);
+        });
+
+        const sep = document.createElement('option');
+        sep.disabled = true;
+        sep.textContent = '────────────────';
+        select.appendChild(sep);
+
+        const typeOpt = document.createElement('option');
+        if (currentType === 'konsult') {
+            typeOpt.value = '__set_employee__';
+            typeOpt.textContent = 'Ändra till Anställd (Ta bort ram)';
+        } else {
+            typeOpt.value = '__set_konsult__';
+            typeOpt.textContent = 'Ändra till Konsult (Svart ram)';
+        }
+        select.appendChild(typeOpt);
+
+        const otherOpt = document.createElement('option');
+        otherOpt.value = '__custom__';
+        otherOpt.textContent = 'Annan roll...';
+        select.appendChild(otherOpt);
+
+        let isSwitching = false;
+
+        select.onchange = () => {
+            const val = select.value;
+            if (val === '__custom__') {
+                isSwitching = true;
+                select.remove();
+                showInput(); // Byt till textfält
+            } else if (val === '__set_konsult__') {
+                commitChange(null, 'konsult');
+            } else if (val === '__set_employee__') {
+                commitChange(null, 'anställd');
+            } else {
+                commitChange(val);
+            }
+        };
+
+        select.onblur = () => {
+            if (!isSwitching) closeEdit();
+        };
+
+        member.appendChild(select);
+        select.focus();
+
+        // Funktion som visar input-fältet
+        function showInput() {
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.className = 'role-edit-control';
+            input.value = ""; 
+            input.placeholder = "Ange ny roll...";
+
+            // Stoppa drag and drop på input
+            input.addEventListener('mousedown', e => e.stopPropagation());
+            input.addEventListener('click', e => e.stopPropagation());
+
+            input.onkeydown = (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    input.blur();
+                }
+                if (e.key === 'Escape') {
+                    closeEdit();
+                }
+            };
+
+            input.onblur = () => {
+                const val = input.value.trim();
+                if (val) commitChange(val);
+                else closeEdit();
+            };
+
+            member.appendChild(input);
+            input.focus();
+        }
+    }
+
+    function sortMembersInTeam(teamEl) {
+        if (!teamEl) return;
+        const list = teamEl.querySelector('.member-list');
+        const members = Array.from(list.querySelectorAll('.member'));
+        members.sort((a,b) => {
+            const pA = getRolePriority(a.dataset.role);
+            const pB = getRolePriority(b.dataset.role);
+            if (pA !== pB) return pA - pB;
+            return a.dataset.name.localeCompare(b.dataset.name, 'sv');
+        });
+        members.forEach(m => list.appendChild(m));
+    }
+
+    function updateTeamSelect() {
+        const select = document.getElementById('manualTeam');
+        const current = select.value;
+        const options = Array.from(usedTeams).sort((a,b) => a.localeCompare(b, 'sv', {numeric:true}));
+        
+        select.innerHTML = options.map(t => `<option value="${t}">${t}</option>`).join('') + 
+                           '<option value="__new__">+ Nytt team...</option>';
+        
+        if (usedTeams.has(current)) select.value = current;
+    }
+
+    // ======= Event Listeners =======
+    document.getElementById('addBtn').onclick = () => {
+        const name = document.getElementById('manualName').value.trim();
+        let role = document.getElementById('manualRole').value;
+        if (role === '__custom__') role = document.getElementById('manualRoleCustom').value.trim();
+        const type = document.getElementById('manualType').value;
+        let team = document.getElementById('manualTeam').value;
+
+        if (team === '__new__') {
+            const newTeam = prompt("Ange namn på nytt team:");
+            if (!newTeam) return;
+            createTeam(newTeam);
+            team = newTeam;
+        }
+
+        if (name && role && team) {
+            addMember(name, role, type, team);
+            document.getElementById('manualName').value = '';
+        }
+    };
+
+    document.getElementById('manualRole').onchange = (e) => {
+        document.getElementById('manualRoleCustom').style.display = e.target.value === '__custom__' ? 'block' : 'none';
+    };
+
+    document.getElementById('sortTeamsBtn').onclick = () => {
+        const container = document.getElementById('teams');
+        const teams = Array.from(container.querySelectorAll('.team'));
+        teams.sort((a,b) => a.dataset.name.localeCompare(b.dataset.name, 'sv', {numeric:true}));
+        teams.forEach(t => container.appendChild(t));
+    };
+
+    document.getElementById('csvInput').onchange = (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (evt) => {
+            const text = evt.target.result;
+            const lines = text.split(/\r?\n/);
+            const delim = text.includes(';') ? ';' : ',';
+            document.getElementById('teams').innerHTML = '';
+            usedTeams.clear();
+            lines.forEach((line, index) => {
+                if (index === 0 || !line.trim()) return;
+                const parts = line.split(delim).map(s => s.trim().replace(/^"|"$/g, ''));
+                if (parts.length < 2) return;
+                const [name, role, type, team] = parts;
+                addMember(name, role, type?.toLowerCase() || 'anställd', team || 'Oplacerade');
+            });
+            updateTeamSelect();
+        };
+        reader.readAsText(file);
+    };
+
+    document.getElementById('exportBtn').onclick = () => {
+        let csv = "Namn;Roll;Typ;Team\n";
+        document.querySelectorAll('.member').forEach(m => {
+            const team = m.closest('.team').dataset.name;
+            csv += `"${m.dataset.name}";"${m.dataset.role}";"${m.dataset.type}";"${team}"\n`;
+        });
+        const blob = new Blob(["\ufeff" + csv], { type: 'text/csv;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = (document.getElementById('filename').value || 'team-export') + ".csv";
+        a.click();
+    };
+
+    window.onload = () => {
+        ["Team 1", "Team 2", "Team 3", "Oplacerade"].forEach(createTeam);
+    };
+</script>
+
+</body>
+</html>
